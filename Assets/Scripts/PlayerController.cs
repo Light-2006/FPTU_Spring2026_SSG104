@@ -50,13 +50,10 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        // ✅ CHỈ DASH lock input hoàn toàn
         if (isDashing) return;
 
-        // ✅ ATTACK: CHỈ lock input di chuyển, KHÔNG lock animator update
         if (state != null && state.isAttack)
         {
-            // Vẫn update animation để attack animation chạy
             UpdateAnimation();
             return;
         }
@@ -198,7 +195,6 @@ public class PlayerController : MonoBehaviour
 
     private void UpdateAnimation()
     {
-        // ✅ QUAN TRỌNG: Chỉ set isRunning và isJump khi KHÔNG attack
         bool isAttacking = (state != null && state.isAttack);
         
         if (!isAttacking)
@@ -210,7 +206,6 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            // Khi attack, tắt các animation khác để attack ưu tiên
             animator.SetBool("isRunning", false);
             animator.SetBool("isJump", false);
         }

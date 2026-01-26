@@ -23,7 +23,6 @@ public class SmartEnemyAI : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private float patrolSpeed = 2f;
     [SerializeField] private float chaseSpeed = 4f;
-    [SerializeField] private float retreatSpeed = 3f;
     [SerializeField] private float rushSpeed = 7f;
     [SerializeField] private float rushDuration = 0.5f;
     [SerializeField] private float patrolWaitTime = 2f;
@@ -35,15 +34,12 @@ public class SmartEnemyAI : MonoBehaviour
     [SerializeField] private float attackWindupTime = 0.2f;
     [SerializeField] private float attackActiveTime = 0.3f;
     [SerializeField] private int attackDamage = 15;
-    [SerializeField] private float lowHealthThreshold = 0.3f;
-    [SerializeField] private float safeDistance = 3f;
     [SerializeField] private float comboAttackChance = 0.3f;
     [SerializeField] private int maxComboAttacks = 3;
     [SerializeField] private float attackLungeDistance = 1f;
 
     [Header("AI Behavior")]
     [SerializeField] private float keepDistanceRange = 2f;
-    [SerializeField] private float aggressiveHealthThreshold = 0.7f;
     [SerializeField] private float returnToSpawnDistance = 15f;
     [SerializeField] private float reactionTime = 0.2f;
     [SerializeField] private float predictPlayerMovement = 0.3f;
@@ -58,14 +54,12 @@ public class SmartEnemyAI : MonoBehaviour
     [SerializeField] private bool canFeint = true;
     [SerializeField] private float feintChance = 0.25f;
 
-    // State Machine
     private enum EnemyState
     {
         Idle,
         Patrol,
         Chase,
         Attack,
-        Retreat,
         KeepDistance,
         ReturnToSpawn,
         Dodge,
@@ -86,7 +80,6 @@ public class SmartEnemyAI : MonoBehaviour
     private float currentSpeed;
     private bool hasDetectedPlayer = false;
 
-    // Advanced AI variables
     private Vector3 lastPlayerPosition;
     private Vector3 predictedPlayerPosition;
     private float reactionTimer = 0f;
@@ -95,7 +88,6 @@ public class SmartEnemyAI : MonoBehaviour
     private float circleDirection = 1f;
     private float stunDuration = 0f;
 
-    // Memory & Learning
     private int timesHitByPlayer = 0;
     private int successfulHits = 0;
     private float playerAttackPattern = 0f;
@@ -122,36 +114,24 @@ public class SmartEnemyAI : MonoBehaviour
                 hitboxScript.SetDamage(attackDamage);
             }
         }
-        else
-        {
-            Debug.LogError("⚠️ ATTACK HITBOX NOT ASSIGNED IN INSPECTOR!");
-        }
             
         ChangeState(EnemyState.Idle);
         circleDirection = Random.value > 0.5f ? 1f : -1f;
-        
-        Debug.Log("✅ SmartEnemyAI initialized successfully");
     }
 
     void Update()
     {
-        if (player == null)
-        {
-            Debug.LogWarning("⚠️ Player is NULL!");
-            return;
-        }
+        if (player == null) return;
 
         stateTimer += Time.deltaTime;
         reactionTimer += Time.deltaTime;
 
-        // Update predicted player position
         if (reactionTimer >= reactionTime)
         {
             UpdatePlayerPrediction();
             reactionTimer = 0f;
         }
 
-        // Handle stun state
         if (currentState == EnemyState.Stunned)
         {
             stunDuration -= Time.deltaTime;
@@ -162,13 +142,11 @@ public class SmartEnemyAI : MonoBehaviour
             return;
         }
 
-        // Check for dodge opportunity
         if (canDodge && ShouldDodge())
         {
             ChangeState(EnemyState.Dodge);
         }
         
-        // State machine logic
         switch (currentState)
         {
             case EnemyState.Idle:
@@ -185,9 +163,6 @@ public class SmartEnemyAI : MonoBehaviour
                 break;
             case EnemyState.Attack:
                 HandleAttackState();
-                break;
-            case EnemyState.Retreat:
-                HandleRetreatState();
                 break;
             case EnemyState.KeepDistance:
                 HandleKeepDistanceState();
@@ -208,19 +183,15 @@ public class SmartEnemyAI : MonoBehaviour
 
     void FixedUpdate()
     {
-        // ✅ FIX: Chỉ áp dụng velocity khi KHÔNG attack và KHÔNG stunned
         if (!isAttacking && currentState != EnemyState.Idle && currentState != EnemyState.Stunned && currentState != EnemyState.Attack)
         {
             rb.linearVelocity = new Vector2(currentSpeed * (isFacingRight ? 1 : -1), rb.linearVelocity.y);
         }
         else if (isAttacking || currentState == EnemyState.Attack)
         {
-            // Dừng hẳn khi attack
             rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
         }
     }
-
-    // ==================== PLAYER PREDICTION ====================
 
     void UpdatePlayerPrediction()
     {
@@ -230,7 +201,6 @@ public class SmartEnemyAI : MonoBehaviour
         predictedPlayerPosition = player.position + playerVelocity * predictPlayerMovement;
         lastPlayerPosition = player.position;
 
-        // Detect player attack pattern
         PlayerState playerState = player.GetComponent<PlayerState>();
         if (playerState != null && playerState.isAttack)
         {
@@ -251,16 +221,12 @@ public class SmartEnemyAI : MonoBehaviour
         Vector2 directionToPlayer = (player.position - transform.position).normalized;
         Vector2 facingDirection = isFacingRight ? Vector2.right : Vector2.left;
 
-        // Check angle
         float angle = Vector2.Angle(facingDirection, directionToPlayer);
         if (angle > visionAngle / 2f) return false;
 
-        // Check line of sight
         RaycastHit2D hit = Physics2D.Raycast(transform.position, directionToPlayer, detectionRange, groundLayer);
         return hit.collider == null || hit.collider.CompareTag("Player");
     }
-
-    // ==================== DODGE SYSTEM ====================
 
     bool ShouldDodge()
     {
@@ -283,7 +249,7 @@ public class SmartEnemyAI : MonoBehaviour
     {
         if (stateTimer < 0.3f)
         {
-            currentSpeed = -retreatSpeed * 1.5f;
+            currentSpeed = chaseSpeed * 1.5f;
         }
         else
         {
@@ -301,8 +267,6 @@ public class SmartEnemyAI : MonoBehaviour
         }
     }
 
-    // ==================== CIRCLE STRAFE ====================
-
     void HandleCircleStrafeState()
     {
         float distToPlayer = Vector2.Distance(transform.position, player.position);
@@ -319,7 +283,6 @@ public class SmartEnemyAI : MonoBehaviour
             return;
         }
 
-        // Move in circle around player
         Vector2 toPlayer = (player.position - transform.position).normalized;
         Vector2 perpendicular = new Vector2(-toPlayer.y, toPlayer.x) * circleDirection;
         
@@ -337,24 +300,18 @@ public class SmartEnemyAI : MonoBehaviour
         }
     }
 
-    // ==================== STATE HANDLERS ====================
-
     void HandleRushState()
     {
         float distToPlayer = Vector2.Distance(transform.position, player.position);
 
-        // ✅ FIX: Thêm điều kiện kiểm tra player còn trong tầm nhìn
         if (!CanSeePlayer() && stateTimer > 0.5f)
         {
-            Debug.Log("⚠️ Lost sight of player during rush");
             ChangeState(EnemyState.Chase);
             return;
         }
 
         if (stateTimer >= rushDuration || distToPlayer <= attackRange * 1.2f)
         {
-            Debug.Log("⚡ Rush completed! Distance: " + distToPlayer);
-            
             if (distToPlayer <= attackRange * 1.5f && Time.time - lastAttackTime >= attackCooldown)
             {
                 ChangeState(EnemyState.Attack);
@@ -383,13 +340,11 @@ public class SmartEnemyAI : MonoBehaviour
         {
             float distToPlayer = Vector2.Distance(transform.position, player.position);
             
-            // ✅ FIX: Đơn giản hóa logic phát hiện
             if (distToPlayer <= detectionRange && CanSeePlayer())
             {
                 if (!hasDetectedPlayer)
                 {
                     hasDetectedPlayer = true;
-                    Debug.Log("🎯 DETECTED PLAYER! Starting Rush!");
                     ChangeState(EnemyState.Rush);
                 }
                 else
@@ -410,13 +365,11 @@ public class SmartEnemyAI : MonoBehaviour
         float distToPlayer = Vector2.Distance(transform.position, player.position);
         float distToSpawn = Vector2.Distance(transform.position, spawnPosition);
 
-        // ✅ FIX: Luôn kiểm tra player trước
         if (distToPlayer <= detectionRange && CanSeePlayer())
         {
             if (!hasDetectedPlayer)
             {
                 hasDetectedPlayer = true;
-                Debug.Log("🎯 DETECTED PLAYER WHILE PATROLLING!");
                 ChangeState(EnemyState.Rush);
             }
             else
@@ -453,37 +406,23 @@ public class SmartEnemyAI : MonoBehaviour
     {
         float distToPlayer = Vector2.Distance(transform.position, player.position);
         float distToSpawn = Vector2.Distance(transform.position, spawnPosition);
-        float healthPercent = (float)health.GetCurrentHealth() / health.maxHealth;
 
-        // ✅ FIX: Kiểm tra player có còn visible không
         bool canStillSeePlayer = CanSeePlayer();
 
         if (distToSpawn > returnToSpawnDistance)
         {
-            Debug.Log("⬅️ Too far from spawn, returning...");
             ChangeState(EnemyState.ReturnToSpawn);
             return;
         }
-
-        // ✅ FIX: Chỉ mất player khi ĐÃ ra khỏi tầm nhìn VÀ quá xa
+        
         if (distToPlayer > losePlayerRange || (!canStillSeePlayer && distToPlayer > detectionRange * 1.5f))
         {
-            Debug.Log("❌ Lost player! Distance: " + distToPlayer);
             ChangeState(EnemyState.ReturnToSpawn);
             return;
         }
 
-        if (healthPercent < lowHealthThreshold)
-        {
-            ChangeState(EnemyState.Retreat);
-            return;
-        }
-
-        // ✅ FIX: Kiểm tra tấn công TRƯỚC các tactic khác
         if (distToPlayer <= attackRange && Time.time - lastAttackTime >= attackCooldown)
         {
-            Debug.Log($"⚔️ In attack range! Distance: {distToPlayer:F2} <= {attackRange}");
-            
             if (canFeint && Random.value < feintChance)
             {
                 StartCoroutine(PerformFeint());
@@ -495,21 +434,18 @@ public class SmartEnemyAI : MonoBehaviour
             return;
         }
 
-        // Circle strafe
         if (canCircleStrafe && distToPlayer > attackRange * 1.2f && distToPlayer < circleDistance && Random.value < 0.3f)
         {
             ChangeState(EnemyState.CircleStrafe);
             return;
         }
 
-        // Keep distance
         if (distToPlayer < keepDistanceRange && distToPlayer > attackRange * 1.2f)
         {
             ChangeState(EnemyState.KeepDistance);
             return;
         }
 
-        // ✅ FIX: Di chuyển đuổi theo player
         currentSpeed = chaseSpeed;
         FaceTarget(player.position.x);
 
@@ -525,52 +461,17 @@ public class SmartEnemyAI : MonoBehaviour
 
     void HandleAttackState()
     {
-        // ✅ FIX: Dừng hẳn movement
         currentSpeed = 0;
         
         if (!isAttacking)
         {
-            Debug.Log("🗡️ Starting attack coroutine...");
             StartCoroutine(PerformAttack());
-        }
-    }
-
-    void HandleRetreatState()
-    {
-        float distToPlayer = Vector2.Distance(transform.position, player.position);
-        float healthPercent = (float)health.GetCurrentHealth() / health.maxHealth;
-
-        if (healthPercent > lowHealthThreshold + 0.15f && distToPlayer > safeDistance * 0.8f)
-        {
-            ChangeState(EnemyState.Chase);
-            return;
-        }
-
-        if (distToPlayer >= safeDistance)
-        {
-            ChangeState(EnemyState.KeepDistance);
-            return;
-        }
-
-        currentSpeed = retreatSpeed;
-        FaceAwayFromTarget(player.position.x);
-
-        if (IsWallAhead() || !IsGroundAhead())
-        {
-            Flip();
         }
     }
 
     void HandleKeepDistanceState()
     {
         float distToPlayer = Vector2.Distance(transform.position, player.position);
-        float healthPercent = (float)health.GetCurrentHealth() / health.maxHealth;
-
-        if (healthPercent < lowHealthThreshold)
-        {
-            ChangeState(EnemyState.Retreat);
-            return;
-        }
 
         if (distToPlayer > keepDistanceRange + 1.5f)
         {
@@ -578,7 +479,6 @@ public class SmartEnemyAI : MonoBehaviour
             return;
         }
 
-        // ✅ FIX: Kiểm tra attack range chính xác hơn
         if (distToPlayer <= attackRange && Time.time - lastAttackTime >= attackCooldown)
         {
             ChangeState(EnemyState.Attack);
@@ -604,11 +504,15 @@ public class SmartEnemyAI : MonoBehaviour
 
         if (distToSpawn < 0.5f)
         {
+            if (health != null)
+            {
+                health.ResetHealth();
+            }
+            
             ChangeState(EnemyState.Idle);
-            hasDetectedPlayer = false; // Reset để có thể rush lại
+            hasDetectedPlayer = false;
             timesHitByPlayer = 0;
             successfulHits = 0;
-            Debug.Log("🏠 Returned to spawn");
             return;
         }
 
@@ -635,8 +539,6 @@ public class SmartEnemyAI : MonoBehaviour
         }
     }
 
-    // ==================== COMBAT ====================
-
     IEnumerator PerformAttack()
     {
         isAttacking = true;
@@ -644,25 +546,19 @@ public class SmartEnemyAI : MonoBehaviour
         currentSpeed = 0;
         currentComboCount++;
 
-        // ✅ Face player
         if (player != null)
         {
             FaceTarget(player.position.x);
         }
 
-        Debug.Log($"⚔️ Enemy performing attack {currentComboCount}");
-
-        // ✅ Trigger animation
         if (animator != null)
         {
+            animator.ResetTrigger("Attack");
             animator.SetTrigger("Attack");
-            Debug.Log("🎬 Attack animation triggered");
         }
 
-        // ✅ Windup
         yield return new WaitForSeconds(attackWindupTime);
 
-        // ✅ Lunge forward
         if (player != null)
         {
             float distToPlayer = Vector2.Distance(transform.position, player.position);
@@ -671,39 +567,27 @@ public class SmartEnemyAI : MonoBehaviour
                 Vector2 lungeDirection = (player.position - transform.position).normalized;
                 float lungeAmount = Mathf.Min(attackLungeDistance, distToPlayer * 0.5f);
                 transform.position += (Vector3)(lungeDirection * lungeAmount);
-                Debug.Log($"💨 Enemy lunged {lungeAmount} units");
             }
         }
 
-        // ✅ ENABLE HITBOX
         if (attackHitbox != null)
         {
             attackHitbox.SetActive(true);
-            Debug.Log("🔥 Attack hitbox ENABLED");
-        }
-        else
-        {
-            Debug.LogError("❌ Attack hitbox is NULL!");
         }
 
-        // ✅ Active hit window
         yield return new WaitForSeconds(attackActiveTime);
 
-        // ✅ DISABLE HITBOX
         if (attackHitbox != null)
         {
             attackHitbox.SetActive(false);
-            Debug.Log("🛑 Attack hitbox DISABLED");
         }
 
-        // ✅ Recovery time
         float recoveryTime = attackDuration - attackWindupTime - attackActiveTime;
         if (recoveryTime > 0)
         {
             yield return new WaitForSeconds(recoveryTime);
         }
 
-        // ✅ Check for combo
         bool shouldCombo = currentComboCount < maxComboAttacks && 
                           Random.value < comboAttackChance &&
                           player != null &&
@@ -711,7 +595,6 @@ public class SmartEnemyAI : MonoBehaviour
 
         if (shouldCombo)
         {
-            Debug.Log($"🔥 COMBO! Continuing to attack {currentComboCount + 1}");
             yield return new WaitForSeconds(0.1f);
             isAttacking = false;
             StartCoroutine(PerformAttack());
@@ -721,9 +604,6 @@ public class SmartEnemyAI : MonoBehaviour
         currentComboCount = 0;
         isAttacking = false;
 
-        Debug.Log("✅ Attack finished");
-
-        // ✅ Decide next state
         if (player != null)
         {
             float distToPlayer = Vector2.Distance(transform.position, player.position);
@@ -769,20 +649,13 @@ public class SmartEnemyAI : MonoBehaviour
         ChangeState(EnemyState.Dodge);
     }
 
-    // ==================== DAMAGE SYSTEM ====================
-
     public void OnTakeDamage(int damage)
     {
         timesHitByPlayer++;
 
-        if (timesHitByPlayer > 3 && currentState != EnemyState.Retreat)
+        if (timesHitByPlayer > 3)
         {
             dodgeChance = Mathf.Min(0.7f, dodgeChance + 0.1f);
-            
-            if (Random.value < 0.5f)
-            {
-                ChangeState(EnemyState.Retreat);
-            }
         }
 
         if (Random.value < 0.3f)
@@ -803,13 +676,9 @@ public class SmartEnemyAI : MonoBehaviour
         }
     }
 
-    // ==================== HELPER FUNCTIONS ====================
-
     void ChangeState(EnemyState newState)
     {
         if (currentState == newState) return;
-
-        Debug.Log($"🔄 State change: {currentState} → {newState}");
 
         previousState = currentState;
         currentState = newState;
@@ -822,9 +691,6 @@ public class SmartEnemyAI : MonoBehaviour
                 break;
             case EnemyState.Patrol:
                 SetNewPatrolTarget();
-                break;
-            case EnemyState.Rush:
-                Debug.Log("⚡ RUSHING AT PLAYER!");
                 break;
             case EnemyState.CircleStrafe:
                 circleDirection = Random.value > 0.5f ? 1f : -1f;
@@ -891,16 +757,6 @@ public class SmartEnemyAI : MonoBehaviour
         return Physics2D.OverlapCircle(checkPos, 0.2f, groundLayer);
     }
 
-    float GetPlayerHealthPercent()
-    {
-        if (player == null) return 1f;
-        
-        PlayerHealth playerHealth = player.GetComponent<PlayerHealth>();
-        if (playerHealth == null) return 1f;
-        
-        return (float)playerHealth.GetCurrentHealth() / playerHealth.maxHealth;
-    }
-
     void UpdateAnimation()
     {
         if (animator == null) return;
@@ -910,34 +766,26 @@ public class SmartEnemyAI : MonoBehaviour
         animator.SetBool("isAttacking", isAttacking);
     }
 
-    // ==================== GIZMOS ====================
-
     void OnDrawGizmosSelected()
     {
-        // Detection range
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, detectionRange);
 
-        // Attack range
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, attackRange);
 
-        // Lose player range
         Gizmos.color = Color.blue;
         Gizmos.DrawWireSphere(transform.position, losePlayerRange);
 
-        // Circle distance
         Gizmos.color = Color.cyan;
         Gizmos.DrawWireSphere(transform.position, circleDistance);
 
         if (Application.isPlaying)
         {
-            // Spawn position
             Gizmos.color = Color.green;
             Gizmos.DrawWireSphere(spawnPosition, 0.5f);
             Gizmos.DrawWireSphere(spawnPosition, maxPatrolDistance);
 
-            // Vision cone
             Vector3 facingDir = isFacingRight ? Vector3.right : Vector3.left;
             Vector3 leftBoundary = Quaternion.Euler(0, 0, visionAngle / 2) * facingDir;
             Vector3 rightBoundary = Quaternion.Euler(0, 0, -visionAngle / 2) * facingDir;
@@ -946,7 +794,6 @@ public class SmartEnemyAI : MonoBehaviour
             Gizmos.DrawRay(transform.position, leftBoundary * detectionRange);
             Gizmos.DrawRay(transform.position, rightBoundary * detectionRange);
 
-            // Line to player
             if (player != null)
             {
                 Gizmos.color = CanSeePlayer() ? Color.green : Color.red;

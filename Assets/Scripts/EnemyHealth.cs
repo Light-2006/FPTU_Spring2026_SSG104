@@ -18,8 +18,8 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         if (ai != null)
         {
             ai.OnTakeDamage(damage);
-
         }
+
         if (currentHealth <= 0)
         {
             Die();
@@ -29,6 +29,11 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public int GetCurrentHealth()
     {
         return currentHealth;
+    }
+
+    public void ResetHealth()
+    {
+        currentHealth = maxHealth;
     }
 
     void Die()

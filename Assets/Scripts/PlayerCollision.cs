@@ -52,23 +52,16 @@ public class PlayerCollision : MonoBehaviour
 
         if (playerController != null && playerController.IsDashing)
         {
-            Debug.Log("Player is dashing - INVINCIBLE!");
             return false;
         }
 
-        // ✅ CHECK PARRY - Miễn nhiễm hoàn toàn nếu đang parry
         if (playerAttack != null && playerAttack.IsParrying)
         {
-            float reduction = playerAttack.GetParryDamageReduction();
-            Debug.Log($"🛡️ PARRY! Damage Reduction: {reduction * 100}%");
-            // Nếu reduction = 1 (100%), return false để không nhận damage
-            // Nếu reduction < 1, sẽ xử lý ở TakeDamageFromEnemy
-            return true; // Vẫn cho qua để tính toán damage reduction
+            return true;
         }
 
         if (playerState != null && (playerState.isAttack || Time.time - attackEndTime < attackIframeExtension))
         {
-            Debug.Log("Player is attacking - INVINCIBLE!");
             return false;
         }
 
@@ -89,7 +82,6 @@ public class PlayerCollision : MonoBehaviour
     {
         int finalDamage = contactDamage;
 
-        // ✅ APPLY PARRY DAMAGE REDUCTION
         if (playerAttack != null && playerAttack.IsParrying)
         {
             float reduction = playerAttack.GetParryDamageReduction();
@@ -97,18 +89,12 @@ public class PlayerCollision : MonoBehaviour
             
             if (reduction >= 1f)
             {
-                Debug.Log("🛡️ PERFECT PARRY! No damage taken!");
-                return; // Không nhận damage
-            }
-            else
-            {
-                Debug.Log($"🛡️ Parry reduced damage from {contactDamage} to {finalDamage} ({reduction * 100}% reduction)");
+                return;
             }
         }
 
         if (finalDamage > 0)
         {
-            Debug.Log("💥 Player taking " + finalDamage + " damage from: " + enemy.name);
             playerHealth.TakeDamage(finalDamage);
             lastDamageTime = Time.time;
         }
